@@ -1,8 +1,8 @@
 # OpenClaw Multi-Agent System
 
-個人 AI 助理的完整配置模板 — 模型容災、多認證、記憶搜尋、6 層安全防護。
+個人 AI 助理的完整配置模板 — 模型容災、多認證、記憶搜尋、6 層安全防護、**Telegram 多代理人協作**。
 
-Clone 這個 repo，準備好 API key，照著步驟走，10 分鐘內就能擁有你自己的 AI 助理。
+Clone 這個 repo，準備好 API key，照著步驟走，10 分鐘內就能擁有你自己的 AI 助理團隊。
 
 ---
 
@@ -10,34 +10,46 @@ Clone 這個 repo，準備好 API key，照著步驟走，10 分鐘內就能擁�
 
 ```mermaid
 graph TB
-    subgraph Channels["外部頻道"]
-        TG["Telegram"]
-        DISC["Discord"]
-        WA["WhatsApp / Slack / ..."]
+    subgraph TG["Telegram Bot · @YourBot"]
+        DM["私訊 DM"]
+        G1["群組 1：PM"]
+        G2["群組 2：Dev"]
+        G3["群組 3：Research"]
+        G4["群組 4：Security"]
     end
 
     subgraph GW["Gateway · localhost:18789"]
-        GW_AUTH["Token 認證 + loopback 綁定"]
+        ROUTER["路由引擎<br/>bindings + groupPolicy"]
+        AUTH["Token 認證 + loopback"]
     end
 
-    subgraph Agent["Main Agent"]
-        direction TB
-        SOUL["SOUL.md 人格"]
-        MODEL["模型容災<br/>Claude Opus 4.6<br/>→ GPT-5.2<br/>→ Gemini 2.5 Pro"]
-        MEM["Memory Search<br/>Gemini Embedding"]
-        SEC["6 層安全防護"]
+    subgraph Agents["Multi-Agent Team"]
+        MAIN["🤖 Main Agent<br/>（DM 預設）"]
+        PM["📋 PM Agent<br/>Claude Opus 4.6"]
+        DEV["🛠️ Dev Agent<br/>GPT-5.2"]
+        RES["🔍 Research Agent<br/>Gemini 2.5 Pro"]
+        SEC["🛡️ Security Agent<br/>Claude Opus 4.6"]
     end
 
-    subgraph SA["Sub-Agents x8"]
-        S1["子任務 1"]
-        S2["子任務 2"]
-        S3["子任務 ..."]
-    end
+    DM -->|polling| GW
+    G1 -->|polling| GW
+    G2 -->|polling| GW
+    G3 -->|polling| GW
+    G4 -->|polling| GW
 
-    Channels -->|webhook| GW
-    GW --> Agent
-    Agent -->|派發| SA
-    SA -->|回報| Agent
+    GW -->|"預設路由"| MAIN
+    GW -->|"peer match"| PM
+    GW -->|"peer match"| DEV
+    GW -->|"peer match"| RES
+    GW -->|"peer match"| SEC
+```
+
+### 路由邏輯
+
+```
+訊息進入 → Gateway 解析 channel + peer ID
+  ├─ 匹配 bindings? → 路由到對應 Agent
+  └─ 無匹配?        → 路由到 Main Agent (預設)
 ```
 
 ---
@@ -46,21 +58,19 @@ graph TB
 
 ### 必備 API Key
 
-在開始之前，你需要準備以下至少一組 API Key：
-
 | Provider | 取得方式 | 必要性 |
 |----------|----------|--------|
-| **Anthropic** (Claude) | [console.anthropic.com](https://console.anthropic.com) 申請 API key，或透過 Claude Code OAuth | **主要模型（建議必備）** |
-| **OpenAI** | [platform.openai.com](https://platform.openai.com) 申請 API key | 備援模型（建議） |
-| **Google AI** (Gemini) | [aistudio.google.com](https://aistudio.google.com/apikey) 免費申請 API key | 備援模型 + Memory Search 嵌入（建議） |
+| **Anthropic** (Claude) | [console.anthropic.com](https://console.anthropic.com) 或 Claude Code OAuth | **主要模型（建議必備）** |
+| **OpenAI** | [platform.openai.com](https://platform.openai.com) | 備援模型 + Dev Agent（建議） |
+| **Google AI** (Gemini) | [aistudio.google.com](https://aistudio.google.com/apikey) 免費申請 | 備援模型 + Memory Search + Research Agent（建議） |
 
-> 至少要有一組才能運作。三組都有 = 最佳容災能力。
+> 至少要有一組才能運作。三組都有 = 最佳容災 + 完整多代理人體驗。
 
 ### 系統需求
 
 - **Node.js** >= 22（[下載](https://nodejs.org/)）
 - **macOS** / **Linux** / **Windows**（WSL）
-- **Telegram Bot**（如果要用 Telegram 頻道）— 透過 [@BotFather](https://t.me/BotFather) 建立
+- **Telegram Bot** — 透過 [@BotFather](https://t.me/BotFather) 建立
 
 ---
 
@@ -83,38 +93,12 @@ openclaw configure
 
 ### Step 3：建立 `.env` 檔
 
-在專案根目錄建立 `.env`，填入你的 key：
-
 ```bash
 cp .env.example .env
-```
-
-```env
-# .env — 填入你自己的 key（此檔案已被 .gitignore 排除）
-
-# Anthropic（主要模型）
-# 方法一：OAuth token（透過 Claude Code 取得）
-ANTHROPIC_API_KEY=sk-ant-oat01-你的token
-
-# 方法二：一般 API key
-# ANTHROPIC_API_KEY=sk-ant-api03-你的key
-
-# OpenAI（備援模型）
-OPENAI_API_KEY=sk-proj-你的key
-
-# Google AI / Gemini（備援模型 + Memory Search）
-GOOGLE_API_KEY=AIzaSy你的key
-
-# Telegram Bot（選用）
-# TELEGRAM_BOT_TOKEN=1234567890:AAH你的token
-
-# Discord Bot（選用）
-# DISCORD_BOT_TOKEN=你的token
+# 編輯 .env，填入你的 API key
 ```
 
 ### Step 4：套用進階配置
-
-將本 repo 的 workspace 複製到 OpenClaw：
 
 ```bash
 # 備份現有 workspace（如果有的話）
@@ -126,24 +110,15 @@ cp -r openclaw-workspace/* ~/.openclaw/workspace/
 
 ### Step 5：編輯 `openclaw.json`
 
-編輯 `~/.openclaw/openclaw.json`，套用模型容災和多認證設定：
+編輯 `~/.openclaw/openclaw.json`，套用模型容災和多認證：
 
 ```json
 {
   "auth": {
     "profiles": {
-      "anthropic:default": {
-        "provider": "anthropic",
-        "mode": "oauth"
-      },
-      "openai-codex:default": {
-        "provider": "openai-codex",
-        "mode": "oauth"
-      },
-      "google:default": {
-        "provider": "google",
-        "mode": "token"
-      }
+      "anthropic:default": { "provider": "anthropic", "mode": "oauth" },
+      "openai-codex:default": { "provider": "openai-codex", "mode": "oauth" },
+      "google:default": { "provider": "google", "mode": "token" }
     },
     "order": {
       "anthropic": ["anthropic:default"],
@@ -154,46 +129,24 @@ cp -r openclaw-workspace/* ~/.openclaw/workspace/
     "defaults": {
       "model": {
         "primary": "anthropic/claude-opus-4-6",
-        "fallbacks": [
-          "openai-codex/gpt-5.2",
-          "google/gemini-2.5-pro"
-        ]
-      },
-      "maxConcurrent": 4,
-      "subagents": {
-        "maxConcurrent": 8
+        "fallbacks": ["openai-codex/gpt-5.2", "google/gemini-2.5-pro"]
       },
       "memorySearch": {
         "sources": ["memory", "sessions"],
-        "experimental": { "sessionMemory": true },
         "provider": "gemini",
         "model": "gemini-embedding-001",
         "remote": { "apiKey": "你的 GOOGLE_API_KEY" },
-        "fallback": "gemini",
-        "query": {
-          "hybrid": {
-            "enabled": true,
-            "vectorWeight": 0.7,
-            "textWeight": 0.3
-          }
-        }
+        "query": { "hybrid": { "enabled": true, "vectorWeight": 0.7, "textWeight": 0.3 } }
       }
     }
   }
 }
 ```
 
-> 完整範例參考 [`docs/2026-02-16-進階配置紀錄.md`](docs/2026-02-16-進階配置紀錄.md)
-
 ### Step 6：設定安全密碼
 
-編輯 workspace 中的安全提示詞，將 placeholder 換成你自己的密碼：
-
 ```bash
-# 編輯安全提示詞
-nano ~/.openclaw/workspace/security/system-prompt.txt
-
-# 把所有 <YOUR_SHARED_SECRET> 換成你的密碼
+# 編輯安全提示詞，把 <YOUR_SHARED_SECRET> 換成你的密碼
 sed -i '' 's/<YOUR_SHARED_SECRET>/你的密碼/g' ~/.openclaw/workspace/security/system-prompt.txt
 
 # 同步到 SOUL.md
@@ -208,29 +161,193 @@ openclaw gateway start
 
 ---
 
-## 連接頻道
+## 多代理人團隊設定
 
-### Telegram
+這是本 repo 的核心功能 — 一個 Telegram Bot 搭配多個群組，每個群組由不同的 AI Agent 負責。
 
-1. 找 [@BotFather](https://t.me/BotFather) 建立 Bot，取得 Bot Token
-2. 編輯 `~/.openclaw/openclaw.json`：
+### Step 1：建立 Telegram 群組
+
+在 Telegram 中建立 4 個群組，並把你的 Bot 加入每個群組：
+
+| 群組名稱 | 角色 | 說明 |
+|---------|------|------|
+| `ClawGroup1` | 📋 PM | 專案管理、任務拆解、進度追蹤 |
+| `ClawGroup2Dev` | 🛠️ Dev | 程式開發、架構設計、Debug |
+| `ClawGroup3Research` | 🔍 Research | 技術調研、方案比較、趨勢分析 |
+| `ClawGroup4Security` | 🛡️ Security | 安全審計、漏洞分析、合規檢查 |
+
+### Step 2：取得群組 ID
+
+1. 先停止 Gateway：`openclaw gateway stop`
+2. 在每個群組 @你的Bot 發一條訊息
+3. 呼叫 Telegram API 取得 group ID：
+
+```bash
+curl -s "https://api.telegram.org/bot你的TOKEN/getUpdates" | python3 -m json.tool
+```
+
+4. 記下每個群組的 `chat.id`（負數，例如 `-5236870634`）
+
+### Step 3：建立 Agent Workspace
+
+每個 Agent 需要獨立的 workspace 和 SOUL.md：
+
+```bash
+# 建立 workspace 目錄
+mkdir -p ~/.openclaw/workspaces/{pm,dev,research,security}
+
+# 複製模板 SOUL.md（或從本 repo 的 agent-workspaces/ 複製）
+cp agent-workspaces/pm/SOUL.md ~/.openclaw/workspaces/pm/
+cp agent-workspaces/dev/SOUL.md ~/.openclaw/workspaces/dev/
+cp agent-workspaces/research/SOUL.md ~/.openclaw/workspaces/research/
+cp agent-workspaces/security/SOUL.md ~/.openclaw/workspaces/security/
+```
+
+### Step 4：註冊 Agent
+
+```bash
+openclaw agents add pm \
+  --workspace ~/.openclaw/workspaces/pm \
+  --model "anthropic/claude-opus-4-6" \
+  --non-interactive
+
+openclaw agents add dev \
+  --workspace ~/.openclaw/workspaces/dev \
+  --model "openai-codex/gpt-5.2" \
+  --non-interactive
+
+openclaw agents add research \
+  --workspace ~/.openclaw/workspaces/research \
+  --model "google/gemini-2.5-pro" \
+  --non-interactive
+
+openclaw agents add security \
+  --workspace ~/.openclaw/workspaces/security \
+  --model "anthropic/claude-opus-4-6" \
+  --non-interactive
+```
+
+### Step 5：設定 Agent 身分
+
+```bash
+openclaw agents set-identity --agent pm --name "PM Agent" --emoji "📋"
+openclaw agents set-identity --agent dev --name "Dev Agent" --emoji "🛠️"
+openclaw agents set-identity --agent research --name "Research Agent" --emoji "🔍"
+openclaw agents set-identity --agent security --name "Security Agent" --emoji "🛡️"
+```
+
+### Step 6：設定路由規則
+
+在 `~/.openclaw/openclaw.json` 中加入 `bindings` 和 `groups`：
 
 ```json
 {
+  "bindings": [
+    {
+      "agentId": "pm",
+      "match": { "channel": "telegram", "peer": { "kind": "group", "id": "你的群組1 ID" } }
+    },
+    {
+      "agentId": "dev",
+      "match": { "channel": "telegram", "peer": { "kind": "group", "id": "你的群組2 ID" } }
+    },
+    {
+      "agentId": "research",
+      "match": { "channel": "telegram", "peer": { "kind": "group", "id": "你的群組3 ID" } }
+    },
+    {
+      "agentId": "security",
+      "match": { "channel": "telegram", "peer": { "kind": "group", "id": "你的群組4 ID" } }
+    }
+  ],
   "channels": {
     "telegram": {
       "enabled": true,
-      "dmPolicy": "pairing",
-      "botToken": "你的Bot Token",
       "groupPolicy": "allowlist",
-      "streamMode": "partial"
+      "groups": {
+        "你的群組1 ID": { "requireMention": true },
+        "你的群組2 ID": { "requireMention": true },
+        "你的群組3 ID": { "requireMention": true },
+        "你的群組4 ID": { "requireMention": true }
+      }
     }
   }
 }
 ```
 
+### Step 7：重啟 Gateway
+
+```bash
+openclaw gateway restart
+```
+
+### 驗證
+
+```bash
+# 確認 5 個 Agent 都有 binding
+openclaw agents list
+
+# 預期輸出：
+# - main (default)     Routing: default
+# - pm                 Routing rules: 1
+# - dev                Routing rules: 1
+# - research           Routing rules: 1
+# - security           Routing rules: 1
+```
+
+---
+
+## 團隊協作測試
+
+在各群組 @Bot 測試（需 `@你的Bot` 才會觸發回覆）：
+
+### 測試場景：開發一個 TODO API
+
+**ClawGroup1（PM）**
+```
+@YourBot 我需要開發一個 TODO API，支援 CRUD。
+請幫我規劃任務，拆解給 Dev、Research、Security 三個組。
+```
+
+**ClawGroup3Research（Research）**
+```
+@YourBot 比較 FastAPI vs Express.js 做 TODO API 的優缺點，
+考慮效能、開發速度、生態系。
+```
+
+**ClawGroup2Dev（Dev）**
+```
+@YourBot 用 Python FastAPI 寫一個 TODO API，
+包含 CRUD，用 SQLite 作為資料庫。
+```
+
+**ClawGroup4Security（Security）**
+```
+@YourBot 審查以下 API 程式碼的安全性：
+[貼上 Dev 的程式碼]
+```
+
+### 預期結果
+
+| 群組 | Agent | 模型 | 回覆風格 |
+|------|-------|------|---------|
+| ClawGroup1 | 📋 PM | Claude Opus 4.6 | 結構化任務拆解、優先級、時程 |
+| ClawGroup2Dev | 🛠️ Dev | GPT-5.2 | 直接給程式碼、附測試建議 |
+| ClawGroup3Research | 🔍 Research | Gemini 2.5 Pro | 比較表格、參考來源 |
+| ClawGroup4Security | 🛡️ Security | Claude Opus 4.6 | 風險分級、修復建議 |
+
+---
+
+## 連接頻道
+
+### Telegram
+
+1. 找 [@BotFather](https://t.me/BotFather) 建立 Bot，取得 Bot Token
+2. 在 `~/.openclaw/openclaw.json` 的 `channels.telegram` 填入 `botToken`
 3. 重啟 Gateway：`openclaw gateway restart`
 4. 在 Telegram 找你的 Bot 開始對話
+
+> **提示：** 如果想讓 Bot 在群組中不用 @mention 也能讀取訊息，需要到 BotFather → 你的 Bot → Bot Settings → Group Privacy → Turn off
 
 ### Discord / 其他頻道
 
@@ -261,8 +378,6 @@ openclaw gateway start
 
 ### Exec Approvals（命令白名單）
 
-建立 `~/.openclaw/exec-approvals.json`：
-
 ```json
 {
   "version": 1,
@@ -281,22 +396,11 @@ openclaw gateway start
 }
 ```
 
-### 安全稽核
-
-```bash
-# 手動執行稽核
-~/.openclaw/workspace/scripts/security-audit.sh
-
-# 設定每週自動稽核（每週日 09:00）
-crontab -e
-# 加入：0 9 * * 0 ~/.openclaw/workspace/scripts/security-audit.sh
-```
-
 ---
 
 ## 管理工具
 
-### clawctl.sh — 快捷管理
+### clawctl.sh
 
 ```bash
 cd ~/.openclaw/workspace/scripts
@@ -311,42 +415,20 @@ cd ~/.openclaw/workspace/scripts
 ./clawctl.sh security-prompt-off # 停用安全提示詞
 ```
 
-### 驗證視窗管理
+### Agent 管理
 
 ```bash
-./verify-window.sh status  # 查看驗證狀態
-./verify-window.sh arm     # 手動開啟 15 分鐘視窗
-./verify-window.sh reset   # 重設（立即過期）
+openclaw agents list             # 列出所有 Agent
+openclaw agents list --json      # JSON 格式
+openclaw agents delete <name>    # 刪除 Agent
+openclaw agents set-identity ... # 更新身分
 ```
 
----
+### Dashboard
 
-## Workspace 檔案說明
-
+```bash
+openclaw dashboard               # 在瀏覽器開啟控制面板
 ```
-openclaw-workspace/
-├── SOUL.md              # Agent 的人格與安全規範（最重要的檔案）
-├── AGENTS.md            # Agent 行為守則（每次 session 自動載入）
-├── IDENTITY.md          # Agent 身分設定（名稱、風格）
-├── USER.md              # 使用者資訊（讓 Agent 認識你）
-├── MEMORY.md            # 長期記憶（Agent 跨 session 持續學習）
-├── HEARTBEAT.md         # 心跳任務（定期自動檢查項目）
-├── TOOLS.md             # 工具備忘錄（環境特定資訊）
-├── scripts/
-│   ├── clawctl.sh       # Gateway 管理腳本
-│   ├── verify-window.sh # 驗證視窗管理
-│   ├── verify-loop.sh   # 驗證迴圈
-│   └── security-audit.sh# 安全稽核腳本
-└── security/
-    └── system-prompt.txt # 安全提示詞模板
-```
-
-### Agent 每次啟動時自動載入順序
-
-1. `SOUL.md` → 人格 + 安全規範
-2. `USER.md` → 使用者資訊
-3. `memory/YYYY-MM-DD.md` → 近期記憶
-4. `MEMORY.md` → 長期記憶（僅私訊）
 
 ---
 
@@ -371,6 +453,34 @@ openclaw-workspace/
 
 ---
 
+## Workspace 檔案說明
+
+```
+openclaw-workspace/
+├── SOUL.md              # Agent 的人格與安全規範
+├── AGENTS.md            # Agent 行為守則
+├── IDENTITY.md          # Agent 身分設定
+├── USER.md              # 使用者資訊
+├── MEMORY.md            # 長期記憶
+├── HEARTBEAT.md         # 心跳任務
+├── TOOLS.md             # 工具備忘錄
+├── scripts/
+│   ├── clawctl.sh       # Gateway 管理腳本
+│   ├── verify-window.sh # 驗證視窗管理
+│   ├── verify-loop.sh   # 驗證迴圈
+│   └── security-audit.sh# 安全稽核腳本
+└── security/
+    └── system-prompt.txt # 安全提示詞模板
+
+agent-workspaces/        # 各 Agent 的 SOUL.md 模板
+├── pm/SOUL.md           # PM Agent 人格
+├── dev/SOUL.md          # Dev Agent 人格
+├── research/SOUL.md     # Research Agent 人格
+└── security/SOUL.md     # Security Agent 人格
+```
+
+---
+
 ## 常見問題
 
 ### Q: OAuth token 過期怎麼辦？
@@ -389,12 +499,23 @@ openclaw configure  # 重新走 OAuth 流程
 openclaw models status
 ```
 
-### Q: 如何新增更多指令到白名單？
+### Q: Bot 在群組中沒有回覆？
 
-編輯 `~/.openclaw/exec-approvals.json`，在 `allowlist` 陣列中新增：
+1. 確認 `groupPolicy` 是 `allowlist` 且群組 ID 有加入 `groups`
+2. 確認 `requireMention: true` 時有 @Bot
+3. 確認 `bindings` 中的群組 ID 正確（負數）
+4. 檢查 log：`tail -f ~/.openclaw/logs/gateway.log`
 
-```json
-{ "pattern": "/usr/bin/你的指令" }
+### Q: 如何新增更多 Agent？
+
+```bash
+# 1. 建立 workspace
+mkdir -p ~/.openclaw/workspaces/新agent
+# 2. 寫 SOUL.md
+# 3. 註冊
+openclaw agents add 新agent --workspace ~/.openclaw/workspaces/新agent --model "模型" --non-interactive
+# 4. 在 openclaw.json 加入 binding 和 group
+# 5. 重啟 gateway
 ```
 
 ### Q: 如何還原到預設設定？
