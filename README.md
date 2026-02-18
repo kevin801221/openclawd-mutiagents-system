@@ -161,6 +161,67 @@ openclaw gateway start
 
 ---
 
+## 每日啟停與重新連線
+
+Gateway 會常駐背景，佔用約 100–200 MB 記憶體。不用時可以關掉，下次要用再啟動即可。
+
+### 關閉（節省記憶體）
+
+```bash
+openclaw gateway stop
+```
+
+> 關閉後 Telegram Bot 會離線，不會回覆任何訊息。所有設定和 session 都會保留，下次啟動時自動恢復。
+
+### 重新啟動（恢復 Telegram 連線）
+
+```bash
+# 方法一：直接啟動（推薦）
+openclaw gateway start
+
+# 方法二：如果報 "not loaded" 錯誤，先 install 再 start
+openclaw gateway install && openclaw gateway start
+
+# 方法三：用 clawctl 快捷指令
+~/.openclaw/workspace/scripts/clawctl.sh on
+```
+
+啟動後 Telegram Bot 會**自動重新連線**，不需要額外設定。你可以驗證：
+
+```bash
+# 確認 Gateway 正在運行
+openclaw gateway status
+
+# 確認 Telegram 已連線（看 "in:Xm ago" 表示正常）
+openclaw channels status
+
+# 確認所有 Agent 和路由規則都在
+openclaw agents list
+
+# 開啟 Dashboard 看即時狀態
+openclaw dashboard
+```
+
+### 完整流程速查
+
+```
+想用 AI 助理 ──→ openclaw gateway start ──→ 去 Telegram 對話
+用完了       ──→ openclaw gateway stop  ──→ 記憶體釋放，設定保留
+下次再用     ──→ openclaw gateway start ──→ 自動恢復，Telegram 自動連線
+```
+
+### 常見問題
+
+| 狀況 | 解法 |
+|------|------|
+| `gateway stop` 後 Bot 還在線 | 等 30 秒，Telegram 會自動顯示離線 |
+| `gateway start` 報 "not loaded" | 執行 `openclaw gateway install` 重新註冊 |
+| 啟動後 Telegram 沒回覆 | 確認 `openclaw channels status` 顯示 `running` |
+| 重啟後 Agent 路由消失 | 路由存在 `openclaw.json`，不會消失；用 `openclaw agents list` 確認 |
+| OAuth token 過期（Claude/OpenAI） | `claude auth logout && claude auth login` 或 `openclaw configure` |
+
+---
+
 ## 多代理人團隊設定
 
 這是本 repo 的核心功能 — 一個 Telegram Bot 搭配多個群組，每個群組由不同的 AI Agent 負責。
